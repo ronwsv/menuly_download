@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menuly PDV — Ativação e Download</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0C0F14;
+      --bg-secondary: #141820;
+      --bg-card: #1A1F2B;
+      --bg-input: #0F1219;
+      --border: #2A3040;
+      --border-focus: #F97316;
+      --accent: #F97316;
+      --accent-hover: #FB923C;
+      --accent-glow: rgba(249, 115, 22, 0.15);
+      --accent-soft: rgba(249, 115, 22, 0.08);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --success: #22C55E;
+      --success-bg: rgba(34, 197, 94, 0.1);
+      --danger: #EF4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background atmosphere */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(ellipse at 30% 20%, rgba(249, 115, 22, 0.04) 0%, transparent 50%),
+                  radial-gradient(ellipse at 70% 80%, rgba(249, 115, 22, 0.02) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(12, 15, 20, 0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .header-badge {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      padding: 0.35rem 0.75rem;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+    }
+
+    /* Main container */
+    .main {
+      position: relative;
+      z-index: 1;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 104px 1.5rem 4rem;
+    }
+
+    /* Sections / Steps */
+    .section {
+      display: none;
+      animation: fadeUp 0.5s ease forwards;
+    }
+
+    .section.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Step indicator */
+    .steps {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      margin-bottom: 2.5rem;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: color 0.3s;
+    }
+
+    .step-item.active { color: var(--accent); }
+    .step-item.done { color: var(--success); }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .step-item.active .step-num {
+      border-color: var(--accent);
+      background: var(--accent-glow);
+      color: var(--accent);
+    }
+
+    .step-item.done .step-num {
+      border-color: var(--success);
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .step-line {
+      flex: 1;
+      height: 2px;
+      background: var(--border);
+      margin: 0 0.75rem;
+      transition: background 0.3s;
+    }
+
+    .step-line.done { background: var(--success); }
+
+    /* Section header */
+    .section-title {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 0.5rem;
+    }
+
+    .section-desc {
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      line-height: 1.6;
+      margin-bottom: 2rem;
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+    }
+
+    /* Form elements */
+    .form-group {
+      margin-bottom: 1.5rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.5rem;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 0.875rem 1rem;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    .form-input::placeholder { color: var(--text-muted); }
+
+    .form-input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .form-input.error {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+    }
+
+    .form-hint {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+    }
+
+    .form-error {
+      font-size: 0.8rem;
+      color: var(--danger);
+      margin-top: 0.5rem;
+      display: none;
+    }
+
+    .form-error.visible { display: block; }
+
+    select.form-input {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2394A3B8' fill='none' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 1rem center;
+      padding-right: 2.5rem;
+      cursor: pointer;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.875rem 1.75rem;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(249, 115, 22, 0.3);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1.5px solid var(--border);
+      width: 100%;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--text-muted);
+      background: var(--bg-secondary);
+    }
+
+    .btn-icon {
+      font-size: 1.1rem;
+    }
+
+    /* Key display */
+    .key-display {
+      background: var(--bg-input);
+      border: 2px dashed var(--accent);
+      border-radius: 12px;
+      padding: 1.5rem;
+      text-align: center;
+      margin: 1.5rem 0;
+      position: relative;
+    }
+
+    .key-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 0.75rem;
+    }
+
+    .key-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      user-select: all;
+    }
+
+    .key-copy {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .key-copy:hover { color: var(--accent); }
+
+    .key-copy.copied { color: var(--success); }
+
+    /* Info boxes */
+    .info-box {
+      display: flex;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      background: var(--accent-soft);
+      border: 1px solid rgba(249, 115, 22, 0.15);
+      border-radius: 10px;
+      margin: 1.25rem 0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .info-box-icon {
+      flex-shrink: 0;
+      font-size: 1.1rem;
+      margin-top: 1px;
+    }
+
+    .info-box.success {
+      background: var(--success-bg);
+      border-color: rgba(34, 197, 94, 0.15);
+    }
+
+    /* Download area */
+    .download-box {
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.08) 0%, rgba(249, 115, 22, 0.02) 100%);
+      border: 1px solid rgba(249, 115, 22, 0.2);
+      border-radius: 14px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      text-align: center;
+    }
+
+    .download-box .file-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    /* Instructions list */
+    .instruction-list {
+      list-style: none;
+      counter-reset: inst;
+    }
+
+    .instruction-list li {
+      counter-increment: inst;
+      display: flex;
+      gap: 1rem;
+      padding: 1.25rem 0;
+      border-bottom: 1px solid var(--border);
+      align-items: flex-start;
+    }
+
+    .instruction-list li:last-child { border-bottom: none; }
+
+    .instruction-list li::before {
+      content: counter(inst);
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      background: var(--accent-glow);
+      border: 1.5px solid rgba(249, 115, 22, 0.3);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .inst-content h4 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+
+    .inst-content p {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .inst-content code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      background: var(--bg-input);
+      padding: 0.15rem 0.5rem;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    /* Loading spinner */
+    .spinner {
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 1.5rem 0;
+    }
+
+    /* Marketplace badges */
+    .marketplace-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+
+    .marketplace-badge {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 0.3rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg-secondary);
+    }
+
+    /* Footer */
+    .footer {
+      text-align: center;
+      padding: 2rem 0;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .main { padding: 90px 1rem 3rem; }
+      .section-title { font-size: 1.4rem; }
+      .key-value { font-size: 1.25rem; }
+      .card { padding: 1.5rem; }
+      .step-item span { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">M</div>
+      Menuly <span>PDV</span>
+    </div>
+    <div class="header-badge">Portal de Ativacao</div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- Step Indicator -->
+    <div class="steps">
+      <div class="step-item active" id="step-ind-1">
+        <div class="step-num">1</div>
+        <span>Verificar</span>
+      </div>
+      <div class="step-line" id="step-line-1"></div>
+      <div class="step-item" id="step-ind-2">
+        <div class="step-num">2</div>
+        <span>Ativar</span>
+      </div>
+      <div class="step-line" id="step-line-2"></div>
+      <div class="step-item" id="step-ind-3">
+        <div class="step-num">3</div>
+        <span>Instalar</span>
+      </div>
+    </div>
+
+    <!-- ========== STEP 1: Authentication ========== -->
+    <section class="section active" id="section-1">
+      <h1 class="section-title">Validar sua compra</h1>
+      <p class="section-desc">
+        Informe o codigo de acesso que voce recebeu apos a compra do Menuly PDV.
+      </p>
+
+      <div class="card">
+        <div class="form-group">
+          <label class="form-label" for="marketplace">Onde voce comprou?</label>
+          <select class="form-input" id="marketplace">
+            <option value="">Selecione a plataforma</option>
+            <option value="mercadolivre">Mercado Livre</option>
+            <option value="shopee">Shopee</option>
+            <option value="olx">OLX</option>
+            <option value="outro">Outro</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="access-code">Codigo de acesso</label>
+          <input type="text" class="form-input" id="access-code"
+                 placeholder="Ex: MENULY-2024-XXXX"
+                 autocomplete="off" spellcheck="false">
+          <p class="form-hint">Enviado por mensagem apos a confirmacao do pagamento.</p>
+          <p class="form-error" id="code-error">Codigo invalido. Verifique e tente novamente.</p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="buyer-name">Seu nome</label>
+          <input type="text" class="form-input" id="buyer-name"
+                 placeholder="Nome completo">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="buyer-email">E-mail (opcional)</label>
+          <input type="email" class="form-input" id="buyer-email"
+                 placeholder="Para receber suporte">
+        </div>
+
+        <div class="divider"></div>
+
+        <button class="btn btn-primary" id="btn-validate" onclick="validateCode()">
+          Validar e continuar
+        </button>
+
+        <div class="info-box" style="margin-bottom: 0; margin-top: 1.25rem;">
+          <span class="info-box-icon">&#9432;</span>
+          <div>
+            Nao recebeu o codigo? Verifique as mensagens na plataforma onde comprou
+            ou entre em contato pelo suporte.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== STEP 2: Key Generation + Download ========== -->
+    <section class="section" id="section-2">
+      <h1 class="section-title">Sua licenca esta pronta</h1>
+      <p class="section-desc">
+        Guarde sua chave de licenca em um local seguro. Voce vai precisar dela para ativar o Menuly PDV.
+      </p>
+
+      <div class="card">
+        <!-- Key -->
+        <div class="key-display">
+          <div class="key-label">Chave de Licenca</div>
+          <div class="key-value" id="license-key">-------------------</div>
+          <div class="key-copy" id="key-copy" onclick="copyKey()">
+            &#128203; Clique para copiar
+          </div>
+        </div>
+
+        <div class="info-box" id="reuse-notice" style="display: none; background: rgba(234, 179, 8, 0.08); border-color: rgba(234, 179, 8, 0.2);">
+          <span class="info-box-icon">&#9888;</span>
+          <div>
+            Esta chave ja foi gerada anteriormente para este codigo.
+            Se voce perdeu a chave, ela esta sendo exibida novamente acima.
+          </div>
+        </div>
+
+        <div class="info-box success">
+          <span class="info-box-icon">&#10003;</span>
+          <div>
+            <strong>Licenca para 1 servidor + 2 terminais.</strong><br>
+            Cada chave permite ate 3 instalacoes na mesma rede local.
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Download -->
+        <div class="download-box">
+          <div class="file-name">MenulyPDV_Installer.exe</div>
+          <a href="#" class="btn btn-primary" id="btn-download" onclick="handleDownload(event)">
+            <span class="btn-icon">&#11015;</span>
+            Baixar Menuly PDV
+          </a>
+        </div>
+
+        <div class="info-box">
+          <span class="info-box-icon">&#9888;</span>
+          <div>
+            O Windows pode exibir um alerta de seguranca ao baixar. Clique em
+            <strong>"Manter"</strong> ou <strong>"Executar assim mesmo"</strong> para continuar.
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <button class="btn btn-secondary" onclick="goToStep(3)">
+          Ver instrucoes de instalacao &rarr;
+        </button>
+      </div>
+    </section>
+
+    <!-- ========== STEP 3: Instructions ========== -->
+    <section class="section" id="section-3">
+      <h1 class="section-title">Como instalar</h1>
+      <p class="section-desc">
+        Siga os passos abaixo para instalar e ativar o Menuly PDV no seu computador.
+      </p>
+
+      <div class="card">
+        <ol class="instruction-list">
+          <li>
+            <div class="inst-content">
+              <h4>Baixe o instalador</h4>
+              <p>
+                Se ainda nao baixou, <a href="#" onclick="goToStep(2); return false;" style="color: var(--accent);">volte ao passo anterior</a> e clique em "Baixar Menuly PDV".
+              </p>
+            </div>
+          </li>
+          <li>
+            <div class="inst-content">
+              <h4>Execute o instalador</h4>
+              <p>
+                Abra o arquivo <code>MenulyPDV_Installer.exe</code> e siga as instrucoes do assistente.
+                Se o Windows SmartScreen aparecer, clique em <strong>"Mais informacoes"</strong> e depois em <strong>"Executar assim mesmo"</strong>.
+              </p>
+            </div>
+          </li>
+          <li>
+            <div class="inst-content">
+              <h4>Configure o banco de dados</h4>
+              <p>
+                O instalador configura automaticamente o MariaDB e cria o servico do Windows.
+                Aguarde a conclusao da instalacao.
+              </p>
+            </div>
+          </li>
+          <li>
+            <div class="inst-content">
+              <h4>Abra o Menuly PDV</h4>
+              <p>
+                Apos a instalacao, abra o programa pelo atalho na area de trabalho
+                ou pelo menu Iniciar.
+              </p>
+            </div>
+          </li>
+          <li>
+            <div class="inst-content">
+              <h4>Ative com sua chave</h4>
+              <p>
+                Na tela de ativacao, insira a chave de licenca:<br>
+                <code id="key-reminder">-------------------</code><br>
+                O sistema vai validar a chave e registrar sua maquina automaticamente.
+              </p>
+            </div>
+          </li>
+          <li>
+            <div class="inst-content">
+              <h4>Primeiro acesso</h4>
+              <p>
+                Use as credenciais padrao para o primeiro login:<br>
+                Usuario: <code>admin</code> &nbsp; Senha: <code>admin</code><br>
+                <strong>Troque a senha imediatamente</strong> apos o primeiro acesso.
+              </p>
+            </div>
+          </li>
+          <li>
+            <div class="inst-content">
+              <h4>Adicionar terminais (opcional)</h4>
+              <p>
+                Para conectar outros caixas na rede, instale o Menuly PDV nos terminais e
+                aponte para o IP do servidor. Use a mesma chave de licenca (ate 2 terminais adicionais).
+              </p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="divider"></div>
+
+        <div class="info-box">
+          <span class="info-box-icon">&#128172;</span>
+          <div>
+            <strong>Precisa de ajuda?</strong><br>
+            Entre em contato pelo chat da plataforma onde comprou
+            ou envie um e-mail para o suporte.
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+          <button class="btn btn-secondary" onclick="goToStep(2)" style="flex:1;">
+            &larr; Voltar
+          </button>
+          <button class="btn btn-primary" onclick="copyKey()" style="flex:1;">
+            &#128203; Copiar chave
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <div class="footer">
+      &copy; 2024 Menuly PDV &mdash; Todos os direitos reservados.
+    </div>
+
+  </main>
+
+  <script>
+    // ========== State ==========
+    let generatedKey = null;
+    let currentStep = 1;
+
+    // ========== Navigation ==========
+    function goToStep(step) {
+      currentStep = step;
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.getElementById(`section-${step}`).classList.add('active');
+
+      for (let i = 1; i <= 3; i++) {
+        const ind = document.getElementById(`step-ind-${i}`);
+        ind.classList.remove('active', 'done');
+        if (i < step) ind.classList.add('done');
+        else if (i === step) ind.classList.add('active');
+      }
+      for (let i = 1; i <= 2; i++) {
+        document.getElementById(`step-line-${i}`).classList.toggle('done', i < step);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ========== Validation via API ==========
+    async function validateCode() {
+      const codeInput = document.getElementById('access-code');
+      const marketplace = document.getElementById('marketplace');
+      const nameInput = document.getElementById('buyer-name');
+      const emailInput = document.getElementById('buyer-email');
+      const errorEl = document.getElementById('code-error');
+      const btn = document.getElementById('btn-validate');
+
+      // Reset
+      codeInput.classList.remove('error');
+      marketplace.classList.remove('error');
+      nameInput.classList.remove('error');
+      errorEl.classList.remove('visible');
+
+      if (!marketplace.value) { marketplace.classList.add('error'); marketplace.focus(); return; }
+      if (!codeInput.value.trim()) { codeInput.classList.add('error'); codeInput.focus(); return; }
+      if (!nameInput.value.trim()) { nameInput.classList.add('error'); nameInput.focus(); return; }
+
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div> Validando...';
+
+      try {
+        const res = await fetch('/api/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: codeInput.value.trim(),
+            marketplace: marketplace.value,
+            name: nameInput.value.trim(),
+            email: emailInput.value.trim() || null
+          })
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          generatedKey = data.license_key;
+          document.getElementById('license-key').textContent = generatedKey;
+          document.getElementById('key-reminder').textContent = generatedKey;
+
+          if (data.reused) {
+            document.getElementById('reuse-notice').style.display = 'flex';
+          }
+
+          goToStep(2);
+        } else {
+          codeInput.classList.add('error');
+          errorEl.textContent = data.error || 'Codigo invalido.';
+          errorEl.classList.add('visible');
+        }
+      } catch (err) {
+        errorEl.textContent = 'Erro de conexao. Tente novamente.';
+        errorEl.classList.add('visible');
+      }
+
+      btn.disabled = false;
+      btn.innerHTML = 'Validar e continuar';
+    }
+
+    // ========== Copy Key ==========
+    function copyKey() {
+      if (!generatedKey) return;
+      navigator.clipboard.writeText(generatedKey).then(() => {
+        const copyEl = document.getElementById('key-copy');
+        if (copyEl) {
+          copyEl.textContent = '\u2713 Copiado!';
+          copyEl.classList.add('copied');
+          setTimeout(() => {
+            copyEl.textContent = '\uD83D\uDCCB Clique para copiar';
+            copyEl.classList.remove('copied');
+          }, 2000);
+        }
+      });
+    }
+
+    // ========== Download ==========
+    function handleDownload(e) {
+      const link = document.getElementById('btn-download');
+      if (!link.href || link.href.endsWith('#')) {
+        e.preventDefault();
+        alert('Link de download sera configurado em breve.');
+      }
+    }
+
+    // ========== URL params ==========
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) document.getElementById('access-code').value = code;
+      const src = params.get('src');
+      if (src) {
+        const mp = document.getElementById('marketplace');
+        for (const opt of mp.options) {
+          if (opt.value === src) { mp.value = src; break; }
+        }
+      }
+    })();
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && currentStep === 1) validateCode();
+    });
+  </script>
+
+</body>
+</html>

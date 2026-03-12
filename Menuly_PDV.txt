@@ -1,0 +1,159 @@
+MENULY PDV — Sistema Completo de Gestão Comercial
+Arquitetura
+Backend: Dart (Shelf) — servidor próprio, leve e rápido
+Frontend: Flutter para Windows — interface moderna e responsiva
+Banco de Dados: MariaDB — 35+ tabelas, robusto e confiável
+Rede: Multi-terminal — 1 servidor + 2 terminais na mesma rede local
+Licenciamento: Ativação por chave com identificação por MAC address
+Módulos e Funcionalidades
+1. PDV (Ponto de Venda)
+Leitura de código de barras e código interno
+Carrinho de compras com edição de quantidade
+Consulta de preço (F3)
+Entrada de peso por balança (F4)
+Abertura automática de gaveta de dinheiro (F5)
+Devoluções rápidas (F6)
+Salvar como orçamento (F7) / Carregar orçamento (F8)
+Finalizar pagamento (F9)
+Impressão de cupom térmico (58mm e 80mm)
+Preço atacado automático por quantidade mínima
+Combos/Kits com snapshot no momento da venda
+Pagamento combinado (ex: parte PIX + parte dinheiro)
+Cálculo automático de troco
+2. Produtos
+Cadastro completo com código de barras, código interno, NCM
+Categorização por categoria
+Preço de custo, preço de venda, margem de lucro
+Preço atacado com quantidade mínima configurável
+Combos/Kits (produto composto por outros produtos)
+Upload de imagem do produto
+Bloqueio e inativação de produtos
+Importação em lote via CSV
+Atualização em lote de estoque mínimo e margem
+Base de 13.737 códigos NCM integrada
+3. Estoque
+Posição de estoque em tempo real
+Alertas de produtos abaixo do mínimo
+Histórico completo de movimentações (auditoria)
+Rastreabilidade por tipo de movimento
+4. Vendas
+Vendas e orçamentos no mesmo módulo
+Conversão de orçamento em venda
+Cancelamento de vendas com estorno automático
+Múltiplas formas de pagamento por venda (Dinheiro, PIX, Cartão Crédito/Débito, Crediário)
+Visualização detalhada com itens, pagamentos e totais
+Impressão de cupom da venda
+5. Caixas (Gestão de Caixa)
+Abertura e fechamento de caixa com conferência
+Lançamentos de entrada e saída
+Transferência entre caixas
+Relatório de fechamento com saldo esperado x informado
+Histórico de movimentações por caixa
+6. Clientes
+Cadastro completo (Pessoa Física e Jurídica)
+CPF/CNPJ com validação
+Limite de crédito configurável
+Endereço e contato
+7. Fornecedores
+Cadastro com dados fiscais (CNPJ, IE, IM)
+Informações de contato e endereço
+8. Compras
+Registro de compras com itens detalhados
+Importação automática de XML/NFe — extrai fornecedor, itens, quantidades e valores
+Chave NFe com controle de duplicidade
+Cálculo de markup
+Vinculação com contas a pagar
+9. Contas a Receber
+Geração automática a partir de vendas
+Status: Pendente, Recebido, Cancelado
+Baixa manual com data de recebimento
+Resumo de totais
+10. Contas a Pagar
+Vinculação com compras e fornecedores
+Controle de vencimentos
+Baixa com método de pagamento
+Resumo de totais
+11. Crediário (Parcelamento)
+Geração automática de parcelas a partir de vendas
+Controle de vencimentos (hoje, atrasado, semana)
+Baixa individual de parcelas
+Verificação de limite de crédito do cliente
+Detecção de inadimplência
+Resumo: total pendente, pago, atrasado
+12. Devoluções e Créditos
+Devolução de produtos com motivo e condição
+Busca de venda por número ou valor
+Geração de crédito (vale) para o cliente
+Saldo de crédito por cliente
+Utilização do crédito em compras futuras
+Controle de status: ativo, utilizado, expirado, cancelado
+13. Consignações
+Consignação de saída (para clientes) e entrada (de fornecedores)
+Controle de itens consignados por quantidade
+Acerto parcial ou total (quantidade vendida x devolvida)
+Múltiplos acertos por consignação
+Status: aberta, parcial, fechada, cancelada
+14. Ordens de Serviço
+Criação com numeração automática
+Itens de serviço + itens de produto na mesma OS
+Fluxo: Aberta → Em Andamento → Finalizada/Cancelada
+Atribuição a funcionário responsável
+Desconto e cálculo de total
+15. Serviços
+Cadastro de serviços com preço
+Comissão fixa por serviço
+Controle de disponibilidade
+16. Comissões
+Geração automática por venda (se vendedor atribuído)
+Percentual configurável por vendedor
+Relatório por período e por vendedor
+Status: ativa/cancelada
+17. Relatórios e Gráficos
+Vendas: resumo diário, por forma de pagamento, por categoria
+Produtos: listagem detalhada, ranking geral, ranking por período, produtos em falta
+Estoque: abaixo do mínimo, posição total
+Comissões: por vendedor, resumo por período
+Gráficos: tendência de vendas (linha), distribuição de pagamentos (pizza), ranking de produtos (barras), receita por categoria
+Filtros por período: 1 dia, 7 dias, 30 dias, 365 dias
+18. Configurações
+Dados do emitente (empresa): CNPJ, IE, endereço, logo, regime tributário
+Gerenciamento de usuários com permissões por módulo
+Configuração de impressora térmica (USB, Serial, Rede)
+Largura do cupom (58mm / 80mm)
+Parâmetros gerais do sistema (chave-valor)
+19. Backup e Restauração
+Backup completo do banco de dados (SQL)
+Restauração com preservação de integridade
+Usa mysqldump quando disponível, com fallback SQL puro
+20. Licenciamento e Multi-Terminal
+Ativação por chave (XXXX-XXXX-XXXX-XXXX)
+Identificação da máquina por MAC address + hostname
+1 servidor + 2 terminais por licença
+Gerenciamento de instalações ativas
+Controle de sessões (quem está logado e onde)
+Desativação remota de terminais
+21. Controle de Acesso
+4 papéis: Administrador, Gerente, Operador, Vendedor
+13 permissões modulares por usuário (PDV, Produtos, Estoque, Vendas, Caixas, Clientes, Fornecedores, Compras, Contas, Crediário, Serviços, Relatórios, Configurações)
+Limite de desconto por operador
+Auto-login configurável
+Números do Sistema
+Indicador	Quantidade
+Módulos backend	22
+Telas frontend	23
+Tabelas no banco	35+
+Endpoints API	100+
+Papéis de usuário	4
+Permissões por usuário	13
+Códigos NCM integrados	13.737
+Diferenciais
+Instalação simples — instalador único (Inno Setup) com serviço Windows automático
+Funciona em rede — vários caixas conectados ao mesmo servidor
+Offline-ready — opera na rede local, sem dependência de internet
+Interface moderna — tema escuro profissional, atalhos de teclado para agilidade
+Importação NFe — cadastro automático de compras via XML
+Impressão térmica — cupom configurável para 58mm e 80mm
+Gaveta de dinheiro — abertura automática integrada
+Crediário completo — parcelamento com controle de inadimplência
+Devoluções com crédito — vale para uso em compras futuras
+Consignações — fluxo completo de envio, venda e acerto

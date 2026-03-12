@@ -1,0 +1,19 @@
+{
+  "name": "menuly-pdv-portal",
+  "version": "1.0.0",
+  "description": "Portal de ativacao e download do Menuly PDV",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "better-sqlite3": "^12.6.2",
+    "crypto": "^1.0.1",
+    "express": "^5.2.1"
+  }
+}

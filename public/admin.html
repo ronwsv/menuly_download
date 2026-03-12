@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menuly PDV — Painel Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-primary: #0C0F14;
+      --bg-secondary: #141820;
+      --bg-card: #1A1F2B;
+      --bg-input: #0F1219;
+      --border: #2A3040;
+      --border-focus: #F97316;
+      --accent: #F97316;
+      --accent-hover: #FB923C;
+      --accent-glow: rgba(249, 115, 22, 0.15);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --success: #22C55E;
+      --success-bg: rgba(34, 197, 94, 0.1);
+      --danger: #EF4444;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    /* Login overlay */
+    .login-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: var(--bg-primary);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .login-overlay.hidden { display: none; }
+
+    .login-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+
+    .login-box h2 {
+      font-size: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .login-box p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+    }
+
+    .login-box .logo-icon {
+      width: 48px; height: 48px;
+      background: var(--accent);
+      border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 1.25rem; font-weight: 700; color: #fff;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Header */
+    .header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(12, 15, 20, 0.9);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem; height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .logo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.1rem; font-weight: 700; }
+    .logo-sm { width: 28px; height: 28px; background: var(--accent); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; color: #fff; }
+    .logo span { color: var(--accent); }
+
+    .header-right { display: flex; align-items: center; gap: 1rem; }
+
+    /* Layout */
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    .stat-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-value { font-size: 1.75rem; font-weight: 700; margin-top: 0.35rem; font-family: 'JetBrains Mono', monospace; }
+    .stat-value.accent { color: var(--accent); }
+    .stat-value.success { color: var(--success); }
+
+    /* Tabs */
+    .tabs {
+      display: flex; gap: 0; margin-bottom: 1.5rem;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .tab {
+      padding: 0.75rem 1.25rem;
+      font-size: 0.85rem; font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s;
+      background: none; border-top: none; border-left: none; border-right: none;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .tab:hover { color: var(--text-secondary); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Tab panels */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card-title { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; }
+
+    /* Form */
+    .form-row { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .form-row > * { flex: 1; }
+
+    .form-input {
+      width: 100%; padding: 0.65rem 0.85rem;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.9rem; outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-input::placeholder { color: var(--text-muted); }
+    .form-input:focus { border-color: var(--accent); }
+
+    select.form-input {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2394A3B8' fill='none' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 0.75rem center; padding-right: 2rem; cursor: pointer;
+    }
+
+    .form-label { display: block; font-size: 0.7rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.35rem; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      padding: 0.65rem 1.25rem; border: none; border-radius: 8px;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: all 0.2s; text-decoration: none;
+    }
+
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-sm { padding: 0.4rem 0.75rem; font-size: 0.75rem; border-radius: 6px; }
+
+    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--text-muted); color: var(--text-primary); }
+
+    .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { text-align: left; padding: 0.65rem 0.85rem; font-size: 0.7rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--border); }
+    td { padding: 0.65rem 0.85rem; border-bottom: 1px solid rgba(42, 48, 64, 0.5); color: var(--text-secondary); }
+    tr:hover td { background: rgba(249, 115, 22, 0.02); }
+
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--text-primary); }
+
+    .badge {
+      display: inline-block; padding: 0.2rem 0.5rem; border-radius: 5px;
+      font-size: 0.7rem; font-weight: 600;
+    }
+
+    .badge-green { background: var(--success-bg); color: var(--success); }
+    .badge-gray { background: rgba(100, 116, 139, 0.1); color: var(--text-muted); }
+    .badge-orange { background: var(--accent-glow); color: var(--accent); }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 2rem; right: 2rem;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 0.85rem 1.25rem;
+      font-size: 0.85rem; color: var(--text-primary);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+      transform: translateY(100px); opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 200;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* Generated codes display */
+    .codes-output {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      max-height: 200px;
+      overflow-y: auto;
+      margin-top: 0.75rem;
+      display: none;
+      white-space: pre-line;
+      user-select: all;
+    }
+
+    .codes-output.visible { display: block; }
+
+    .empty-state {
+      text-align: center; padding: 3rem 1rem;
+      color: var(--text-muted); font-size: 0.9rem;
+    }
+
+    @media (max-width: 640px) {
+      .container { padding: 1rem; }
+      .form-row { flex-direction: column; }
+      .header { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login -->
+  <div class="login-overlay" id="login-overlay">
+    <div class="login-box">
+      <div class="logo-icon">M</div>
+      <h2>Painel Administrativo</h2>
+      <p>Menuly PDV — Gerenciamento de licencas</p>
+      <div style="margin-bottom: 0.75rem;">
+        <input type="text" class="form-input" id="login-user" placeholder="Usuario" value="admin">
+      </div>
+      <div style="margin-bottom: 1.25rem;">
+        <input type="password" class="form-input" id="login-pass" placeholder="Senha"
+               onkeydown="if(event.key==='Enter')doLogin()">
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="doLogin()">Entrar</button>
+      <p id="login-error" style="color: var(--danger); font-size: 0.8rem; margin-top: 0.75rem; display: none;"></p>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-sm">M</div>
+      Menuly <span>PDV</span>
+      <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 400; margin-left: 0.5rem;">Admin</span>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-ghost btn-sm" onclick="window.location.href='/'">Ver pagina publica</button>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Sair</button>
+    </div>
+  </header>
+
+  <!-- Content -->
+  <div class="container" id="main-content" style="display:none;">
+
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Codigos criados</div>
+        <div class="stat-value accent" id="stat-total">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Disponiveis</div>
+        <div class="stat-value success" id="stat-available">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Ativacoes totais</div>
+        <div class="stat-value" id="stat-activations">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Ativacoes hoje</div>
+        <div class="stat-value" id="stat-today">-</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" data-tab="codes" onclick="switchTab('codes')">Codigos de Acesso</button>
+      <button class="tab" data-tab="activations" onclick="switchTab('activations')">Ativacoes</button>
+      <button class="tab" data-tab="settings" onclick="switchTab('settings')">Configuracoes</button>
+    </div>
+
+    <!-- Tab: Codes -->
+    <div class="tab-panel active" id="panel-codes">
+
+      <!-- Create codes -->
+      <div class="card">
+        <div class="card-title">Gerar codigos de acesso</div>
+        <div class="form-row">
+          <div>
+            <label class="form-label">Codigo (deixe vazio para gerar)</label>
+            <input type="text" class="form-input" id="new-code-value" placeholder="MENULY-2026-XXXXXX">
+          </div>
+          <div>
+            <label class="form-label">Marketplace</label>
+            <select class="form-input" id="new-code-marketplace">
+              <option value="">Todos</option>
+              <option value="mercadolivre">Mercado Livre</option>
+              <option value="shopee">Shopee</option>
+              <option value="olx">OLX</option>
+              <option value="outro">Outro</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Quantidade</label>
+            <input type="number" class="form-input" id="new-code-qty" value="1" min="1" max="100">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label class="form-label">Observacao</label>
+            <input type="text" class="form-input" id="new-code-notes" placeholder="Ex: Lote Mercado Livre marco/2026">
+          </div>
+          <div style="flex: 0 0 auto; display: flex; align-items: flex-end;">
+            <button class="btn btn-primary" onclick="createCodes()">Gerar</button>
+          </div>
+        </div>
+        <div class="codes-output" id="codes-output"></div>
+      </div>
+
+      <!-- Codes table -->
+      <div class="card">
+        <div class="card-title">Codigos cadastrados</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Codigo</th>
+                <th>Marketplace</th>
+                <th>Status</th>
+                <th>Criado em</th>
+                <th>Notas</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="codes-tbody">
+              <tr><td colspan="6" class="empty-state">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Activations -->
+    <div class="tab-panel" id="panel-activations">
+      <div class="card">
+        <div class="card-title">Historico de ativacoes</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Chave de licenca</th>
+                <th>Codigo usado</th>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Marketplace</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody id="activations-tbody">
+              <tr><td colspan="6" class="empty-state">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Settings -->
+    <div class="tab-panel" id="panel-settings">
+      <div class="card" style="max-width: 420px;">
+        <div class="card-title">Alterar senha do admin</div>
+        <div style="margin-bottom: 0.75rem;">
+          <label class="form-label">Nova senha</label>
+          <input type="password" class="form-input" id="new-password" placeholder="Minimo 6 caracteres">
+        </div>
+        <div style="margin-bottom: 1rem;">
+          <label class="form-label">Confirmar senha</label>
+          <input type="password" class="form-input" id="confirm-password" placeholder="Repita a senha">
+        </div>
+        <button class="btn btn-primary" onclick="changePassword()">Alterar senha</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let authHeader = '';
+
+    // ========== Auth ==========
+    function doLogin() {
+      const user = document.getElementById('login-user').value;
+      const pass = document.getElementById('login-pass').value;
+      const errEl = document.getElementById('login-error');
+      errEl.style.display = 'none';
+
+      authHeader = 'Basic ' + btoa(user + ':' + pass);
+
+      apiFetch('/api/admin/stats').then(data => {
+        document.getElementById('login-overlay').classList.add('hidden');
+        document.getElementById('main-content').style.display = 'block';
+        localStorage.setItem('menuly_auth', authHeader);
+        loadDashboard();
+      }).catch(err => {
+        errEl.textContent = 'Credenciais invalidas.';
+        errEl.style.display = 'block';
+        authHeader = '';
+      });
+    }
+
+    function logout() {
+      localStorage.removeItem('menuly_auth');
+      authHeader = '';
+      location.reload();
+    }
+
+    // Auto-login
+    (function() {
+      const saved = localStorage.getItem('menuly_auth');
+      if (saved) {
+        authHeader = saved;
+        apiFetch('/api/admin/stats').then(() => {
+          document.getElementById('login-overlay').classList.add('hidden');
+          document.getElementById('main-content').style.display = 'block';
+          loadDashboard();
+        }).catch(() => {
+          localStorage.removeItem('menuly_auth');
+          authHeader = '';
+        });
+      }
+    })();
+
+    // ========== API helper ==========
+    async function apiFetch(url, opts = {}) {
+      const res = await fetch(url, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': authHeader,
+          ...(opts.headers || {})
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro');
+      return data;
+    }
+
+    // ========== Dashboard ==========
+    async function loadDashboard() {
+      try {
+        const stats = await apiFetch('/api/admin/stats');
+        document.getElementById('stat-total').textContent = stats.totalCodes;
+        document.getElementById('stat-available').textContent = stats.availableCodes;
+        document.getElementById('stat-activations').textContent = stats.totalActivations;
+        document.getElementById('stat-today').textContent = stats.todayActivations;
+      } catch (e) {}
+
+      loadCodes();
+      loadActivations();
+    }
+
+    // ========== Codes ==========
+    async function loadCodes() {
+      try {
+        const codes = await apiFetch('/api/admin/codes');
+        const tbody = document.getElementById('codes-tbody');
+        if (codes.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhum codigo cadastrado ainda.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = codes.map(c => `
+          <tr>
+            <td class="mono">${esc(c.code)}</td>
+            <td>${esc(c.marketplace || '—')}</td>
+            <td>${c.used_count >= c.max_uses
+              ? '<span class="badge badge-gray">Usado</span>'
+              : '<span class="badge badge-green">Disponivel</span>'}</td>
+            <td style="font-size:0.8rem;">${formatDate(c.created_at)}</td>
+            <td style="font-size:0.8rem; color: var(--text-muted);">${esc(c.notes || '—')}</td>
+            <td><button class="btn btn-danger btn-sm" onclick="deleteCode('${esc(c.code)}')">Excluir</button></td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    async function createCodes() {
+      const code = document.getElementById('new-code-value').value.trim();
+      const marketplace = document.getElementById('new-code-marketplace').value;
+      const qty = parseInt(document.getElementById('new-code-qty').value) || 1;
+      const notes = document.getElementById('new-code-notes').value.trim();
+
+      try {
+        const data = await apiFetch('/api/admin/codes', {
+          method: 'POST',
+          body: JSON.stringify({ code: code || undefined, marketplace, quantity: qty, max_uses: 1, notes })
+        });
+
+        const output = document.getElementById('codes-output');
+        if (data.codes) {
+          output.textContent = data.codes.join('\n');
+        } else {
+          output.textContent = data.code;
+        }
+        output.classList.add('visible');
+
+        document.getElementById('new-code-value').value = '';
+        document.getElementById('new-code-notes').value = '';
+        document.getElementById('new-code-qty').value = '1';
+
+        toast(`${data.codes ? data.codes.length : 1} codigo(s) criado(s)`);
+        loadDashboard();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    async function deleteCode(code) {
+      if (!confirm(`Excluir o codigo ${code}?`)) return;
+      try {
+        await apiFetch(`/api/admin/codes/${encodeURIComponent(code)}`, { method: 'DELETE' });
+        toast('Codigo excluido.');
+        loadDashboard();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    // ========== Activations ==========
+    async function loadActivations() {
+      try {
+        const activations = await apiFetch('/api/admin/activations');
+        const tbody = document.getElementById('activations-tbody');
+        if (activations.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhuma ativacao realizada ainda.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = activations.map(a => `
+          <tr>
+            <td class="mono">${esc(a.license_key)}</td>
+            <td class="mono" style="font-size:0.75rem;">${esc(a.access_code)}</td>
+            <td>${esc(a.buyer_name || '—')}</td>
+            <td style="font-size:0.8rem;">${esc(a.buyer_email || '—')}</td>
+            <td><span class="badge badge-orange">${esc(a.marketplace || '—')}</span></td>
+            <td style="font-size:0.8rem;">${formatDate(a.activated_at)}</td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    // ========== Settings ==========
+    async function changePassword() {
+      const np = document.getElementById('new-password').value;
+      const cp = document.getElementById('confirm-password').value;
+      if (np !== cp) return toast('As senhas nao coincidem.', true);
+      if (np.length < 6) return toast('Minimo 6 caracteres.', true);
+
+      try {
+        await apiFetch('/api/admin/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ new_password: np })
+        });
+        // Update stored auth
+        const user = atob(authHeader.split(' ')[1]).split(':')[0];
+        authHeader = 'Basic ' + btoa(user + ':' + np);
+        localStorage.setItem('menuly_auth', authHeader);
+        document.getElementById('new-password').value = '';
+        document.getElementById('confirm-password').value = '';
+        toast('Senha alterada com sucesso.');
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    // ========== Tabs ==========
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
+    }
+
+    // ========== Helpers ==========
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso + 'Z');
+      return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function toast(msg, isError) {
+      const el = document.getElementById('toast');
+      el.textContent = (isError ? '\u2716 ' : '\u2714 ') + msg;
+      el.style.borderColor = isError ? 'var(--danger)' : 'var(--success)';
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3000);
+    }
+  </script>
+
+</body>
+</html>
