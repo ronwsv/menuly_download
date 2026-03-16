@@ -1,0 +1,46 @@
+Painel Admin (/admin.html)
+Login padrao: admin / menuly2024
+Gerar codigos de acesso (unitario ou em lote ate 100)
+Ver todas as ativacoes (quem ativou, quando, marketplace)
+Dashboard com stats em tempo real
+Alterar senha
+Gerenciamento de licencas (suspender/reativar clientes)
+
+Fluxo completo
+Voce acessa /admin.html e gera codigos (ex: MENULY-2026-A3K7YB)
+Envia o codigo ao comprador pela mensagem do marketplace
+Comprador acessa a pagina, insere o codigo
+Backend valida, gera a chave de licenca no servidor e salva no banco
+Se o comprador acessar de novo com o mesmo codigo, recebe a mesma chave
+Uma licenca e criada automaticamente vinculada a ativacao
+
+API de Licenca (consumida pelo app Menuly PDV)
+GET  /api/licenca/validar?chave_parcial=****-ABCD  -> {"status":"ativa"} ou {"status":"suspensa"}
+POST /api/admin/licencas/suspender/:id             -> Suspende licenca (requer auth)
+POST /api/admin/licencas/reativar/:id              -> Reativa licenca (requer auth)
+GET  /api/admin/licencas                           -> Lista todas as licencas (requer auth)
+
+Fluxo do heartbeat (app cliente)
+Ao abrir o app: consulta o backend local + servidor central
+Uma vez por dia: o timer repete a verificacao com o servidor central
+Se central retorna "suspensa": o app suspende a licenca localmente e mostra tela de bloqueio
+Se central inacessivel: o app continua funcionando normalmente
+Para bloquear um cliente: POST /api/admin/licencas/suspender/:id
+Para desbloquear: POST /api/admin/licencas/reativar/:id
+O bloqueio funciona no maximo em 24h (proximo heartbeat) ou na proxima vez que o cliente abrir o app
+
+Seguranca
+Chaves geradas no servidor (nao no browser)
+Rate limiting: 10 tentativas a cada 15 min por IP
+Codigo so pode ser usado 1 vez (configuravel)
+Banco SQLite com WAL para performance
+
+Configuracao no codigo do cliente (Dart)
+Em api_config.dart, altere a URL para o IP/dominio do seu servidor:
+static const String centralServerUrl = 'https://seu-servidor.com.br';
+
+Falta configurar
+DOWNLOAD_URL no index.html - aponte para onde hospedar o .exe
+Em producao, troque a senha admin imediatamente
+Para deploy, basta node server.js em qualquer VPS (ex: DigitalOcean, Render, Railway)
+Porta: 3737

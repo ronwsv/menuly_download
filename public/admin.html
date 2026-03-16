@@ -313,11 +313,20 @@
         <div class="stat-label">Ativacoes hoje</div>
         <div class="stat-value" id="stat-today">-</div>
       </div>
+      <div class="stat-card">
+        <div class="stat-label">Licencas ativas</div>
+        <div class="stat-value success" id="stat-licencas-ativas">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Licencas suspensas</div>
+        <div class="stat-value" id="stat-licencas-suspensas" style="color: var(--danger);">-</div>
+      </div>
     </div>
 
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab active" data-tab="codes" onclick="switchTab('codes')">Codigos de Acesso</button>
+      <button class="tab" data-tab="licencas" onclick="switchTab('licencas')">Licencas</button>
       <button class="tab" data-tab="activations" onclick="switchTab('activations')">Ativacoes</button>
       <button class="tab" data-tab="settings" onclick="switchTab('settings')">Configuracoes</button>
     </div>
@@ -377,6 +386,35 @@
             </thead>
             <tbody id="codes-tbody">
               <tr><td colspan="6" class="empty-state">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Licencas -->
+    <div class="tab-panel" id="panel-licencas">
+      <div class="card">
+        <div class="card-title">Gerenciamento de Licencas</div>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+          Controle o status das licencas dos clientes. Suspender uma licenca bloqueia o app do cliente no proximo heartbeat (ate 24h).
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Chave parcial</th>
+                <th>Cliente</th>
+                <th>Status</th>
+                <th>Ultimo checkin</th>
+                <th>IP</th>
+                <th>Criado em</th>
+                <th>Acoes</th>
+              </tr>
+            </thead>
+            <tbody id="licencas-tbody">
+              <tr><td colspan="8" class="empty-state">Carregando...</td></tr>
             </tbody>
           </table>
         </div>
@@ -496,10 +534,13 @@
         document.getElementById('stat-available').textContent = stats.availableCodes;
         document.getElementById('stat-activations').textContent = stats.totalActivations;
         document.getElementById('stat-today').textContent = stats.todayActivations;
+        document.getElementById('stat-licencas-ativas').textContent = stats.licencasAtivas ?? '-';
+        document.getElementById('stat-licencas-suspensas').textContent = stats.licencasSuspensas ?? '-';
       } catch (e) {}
 
       loadCodes();
       loadActivations();
+      loadLicencas();
     }
 
     // ========== Codes ==========
@@ -562,6 +603,57 @@
       try {
         await apiFetch(`/api/admin/codes/${encodeURIComponent(code)}`, { method: 'DELETE' });
         toast('Codigo excluido.');
+        loadDashboard();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    // ========== Licencas ==========
+    async function loadLicencas() {
+      try {
+        const licencas = await apiFetch('/api/admin/licencas');
+        const tbody = document.getElementById('licencas-tbody');
+        if (licencas.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Nenhuma licenca registrada. Licencas sao criadas automaticamente quando um cliente ativa um codigo.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = licencas.map(l => `
+          <tr>
+            <td class="mono">${l.id}</td>
+            <td class="mono">${esc(l.chave_parcial)}</td>
+            <td>${esc(l.cliente_nome || '—')}</td>
+            <td>${l.status === 'ativa'
+              ? '<span class="badge badge-green">Ativa</span>'
+              : '<span class="badge badge-danger" style="background:rgba(239,68,68,0.1);color:var(--danger);">Suspensa</span>'}</td>
+            <td style="font-size:0.8rem;">${l.ultimo_checkin ? formatDate(l.ultimo_checkin) : '<span style="color:var(--text-muted);">Nunca</span>'}</td>
+            <td style="font-size:0.8rem;" class="mono">${esc(l.ip_ultimo_checkin || '—')}</td>
+            <td style="font-size:0.8rem;">${formatDate(l.criado_em)}</td>
+            <td>
+              ${l.status === 'ativa'
+                ? `<button class="btn btn-danger btn-sm" onclick="suspenderLicenca(${l.id})">Suspender</button>`
+                : `<button class="btn btn-primary btn-sm" onclick="reativarLicenca(${l.id})">Reativar</button>`}
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    async function suspenderLicenca(id) {
+      if (!confirm('Suspender esta licenca? O app do cliente sera bloqueado no proximo heartbeat.')) return;
+      try {
+        await apiFetch(`/api/admin/licencas/suspender/${id}`, { method: 'POST' });
+        toast('Licenca suspensa.');
+        loadDashboard();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }
+
+    async function reativarLicenca(id) {
+      try {
+        await apiFetch(`/api/admin/licencas/reativar/${id}`, { method: 'POST' });
+        toast('Licenca reativada.');
         loadDashboard();
       } catch (e) {
         toast(e.message, true);

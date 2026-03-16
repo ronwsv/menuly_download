@@ -39,6 +39,19 @@ db.exec(`
     password_hash TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS licencas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chave_parcial TEXT NOT NULL UNIQUE,
+    chave_completa TEXT,
+    cliente_nome TEXT,
+    status TEXT DEFAULT 'ativa' CHECK(status IN ('ativa', 'suspensa')),
+    ultimo_checkin TEXT,
+    ip_ultimo_checkin TEXT,
+    criado_em TEXT DEFAULT (datetime('now')),
+    activation_id INTEGER,
+    FOREIGN KEY (activation_id) REFERENCES activations(id)
+  );
 `);
 
 // Create default admin if none exists
@@ -162,12 +175,72 @@ app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), (req, res) => {
 
   transaction();
 
+  // Create license record linked to activation
+  const chavePartial = '****-' + licenseKey.split('-').pop();
+  db.prepare(`
+    INSERT INTO licencas (chave_parcial, chave_completa, cliente_nome, status, activation_id)
+    VALUES (?, ?, ?, 'ativa', last_insert_rowid())
+  `).run(chavePartial, licenseKey, name.trim());
+
   res.json({
     success: true,
     license_key: licenseKey,
     reused: false,
     message: 'Licenca gerada com sucesso!'
   });
+});
+
+// ========== License Validation API (consumed by Menuly PDV client) ==========
+
+// GET /api/licenca/validar?chave_parcial=****-ABCD — Client heartbeat
+app.get('/api/licenca/validar', (req, res) => {
+  const { chave_parcial } = req.query;
+
+  if (!chave_parcial) {
+    return res.status(400).json({ error: 'Parametro chave_parcial obrigatorio.' });
+  }
+
+  const licenca = db.prepare('SELECT * FROM licencas WHERE chave_parcial = ?').get(chave_parcial.trim());
+
+  if (!licenca) {
+    return res.status(404).json({ error: 'Licenca nao encontrada.', status: 'invalida' });
+  }
+
+  // Update last checkin
+  db.prepare(`
+    UPDATE licencas SET ultimo_checkin = datetime('now'), ip_ultimo_checkin = ? WHERE id = ?
+  `).run(req.ip, licenca.id);
+
+  res.json({
+    status: licenca.status,
+    cliente_nome: licenca.cliente_nome,
+    ultimo_checkin: new Date().toISOString()
+  });
+});
+
+// POST /api/admin/licencas/suspender/:id — Suspend license
+app.post('/api/admin/licencas/suspender/:id', adminAuth, (req, res) => {
+  const result = db.prepare("UPDATE licencas SET status = 'suspensa' WHERE id = ?").run(req.params.id);
+  if (result.changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
+  res.json({ success: true, message: 'Licenca suspensa.' });
+});
+
+// POST /api/admin/licencas/reativar/:id — Reactivate license
+app.post('/api/admin/licencas/reativar/:id', adminAuth, (req, res) => {
+  const result = db.prepare("UPDATE licencas SET status = 'ativa' WHERE id = ?").run(req.params.id);
+  if (result.changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
+  res.json({ success: true, message: 'Licenca reativada.' });
+});
+
+// GET /api/admin/licencas — List all licenses (admin)
+app.get('/api/admin/licencas', adminAuth, (req, res) => {
+  const licencas = db.prepare(`
+    SELECT l.*, a.buyer_email, a.marketplace, a.activated_at
+    FROM licencas l
+    LEFT JOIN activations a ON l.activation_id = a.id
+    ORDER BY l.criado_em DESC
+  `).all();
+  res.json(licencas);
 });
 
 // ========== Admin Routes ==========
@@ -250,7 +323,14 @@ app.get('/api/admin/stats', adminAuth, (req, res) => {
   const totalActivations = db.prepare('SELECT COUNT(*) as count FROM activations').get().count;
   const todayActivations = db.prepare("SELECT COUNT(*) as count FROM activations WHERE date(activated_at) = date('now')").get().count;
 
-  res.json({ totalCodes, usedCodes, availableCodes: totalCodes - usedCodes, totalActivations, todayActivations });
+  const totalLicencas = db.prepare('SELECT COUNT(*) as count FROM licencas').get().count;
+  const licencasAtivas = db.prepare("SELECT COUNT(*) as count FROM licencas WHERE status = 'ativa'").get().count;
+  const licencasSuspensas = db.prepare("SELECT COUNT(*) as count FROM licencas WHERE status = 'suspensa'").get().count;
+
+  res.json({
+    totalCodes, usedCodes, availableCodes: totalCodes - usedCodes, totalActivations, todayActivations,
+    totalLicencas, licencasAtivas, licencasSuspensas
+  });
 });
 
 // ========== Helpers ==========
