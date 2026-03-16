@@ -218,19 +218,23 @@ app.get('/api/licenca/validar', (req, res) => {
   });
 });
 
-// POST /api/admin/licencas/suspender/:id — Suspend license
-app.post('/api/admin/licencas/suspender/:id', adminAuth, (req, res) => {
+// POST /api/admin/suspender/:id — Suspend license
+function suspenderHandler(req, res) {
   const result = db.prepare("UPDATE licencas SET status = 'suspensa' WHERE id = ?").run(req.params.id);
   if (result.changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
   res.json({ success: true, message: 'Licenca suspensa.' });
-});
+}
+app.post('/api/admin/suspender/:id', adminAuth, suspenderHandler);
+app.post('/api/admin/licencas/suspender/:id', adminAuth, suspenderHandler);
 
-// POST /api/admin/licencas/reativar/:id — Reactivate license
-app.post('/api/admin/licencas/reativar/:id', adminAuth, (req, res) => {
+// POST /api/admin/reativar/:id — Reactivate license
+function reativarHandler(req, res) {
   const result = db.prepare("UPDATE licencas SET status = 'ativa' WHERE id = ?").run(req.params.id);
   if (result.changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
   res.json({ success: true, message: 'Licenca reativada.' });
-});
+}
+app.post('/api/admin/reativar/:id', adminAuth, reativarHandler);
+app.post('/api/admin/licencas/reativar/:id', adminAuth, reativarHandler);
 
 // GET /api/admin/licencas — List all licenses (admin)
 app.get('/api/admin/licencas', adminAuth, (req, res) => {
