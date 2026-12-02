@@ -3,3 +3,4 @@ menuly.db
 menuly.db-shm
 menuly.db-wal
 *.exe
+.env

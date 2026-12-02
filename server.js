@@ -1,66 +1,24 @@
 const express = require('express');
-const Database = require('better-sqlite3');
+const { Pool } = require('pg');
 const crypto = require('crypto');
 const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3737;
+app.set('trust proxy', true); // atras do proxy da Vercel, req.ip vem do X-Forwarded-For
 
 // ========== Database Setup ==========
-const db = new Database(path.join(__dirname, 'menuly.db'));
-db.pragma('journal_mode = WAL');
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS access_codes (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT UNIQUE NOT NULL,
-    marketplace TEXT,
-    max_uses INTEGER DEFAULT 1,
-    used_count INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now')),
-    notes TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS activations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    access_code TEXT NOT NULL,
-    license_key TEXT NOT NULL,
-    buyer_name TEXT,
-    buyer_email TEXT,
-    marketplace TEXT,
-    ip_address TEXT,
-    activated_at TEXT DEFAULT (datetime('now')),
-    FOREIGN KEY (access_code) REFERENCES access_codes(code)
-  );
-
-  CREATE TABLE IF NOT EXISTS admin_users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS licencas (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    chave_parcial TEXT NOT NULL UNIQUE,
-    chave_completa TEXT,
-    cliente_nome TEXT,
-    status TEXT DEFAULT 'ativa' CHECK(status IN ('ativa', 'suspensa')),
-    ultimo_checkin TEXT,
-    ip_ultimo_checkin TEXT,
-    criado_em TEXT DEFAULT (datetime('now')),
-    activation_id INTEGER,
-    FOREIGN KEY (activation_id) REFERENCES activations(id)
-  );
-`);
-
-// Create default admin if none exists
-const adminExists = db.prepare('SELECT COUNT(*) as count FROM admin_users').get();
-if (adminExists.count === 0) {
-  const defaultHash = crypto.createHash('sha256').update('menuly2024').digest('hex');
-  db.prepare('INSERT INTO admin_users (username, password_hash) VALUES (?, ?)').run('admin', defaultHash);
-  console.log('Admin padrao criado -> usuario: admin | senha: menuly2024');
-}
+// Tabelas: ver schema.sql (rodar uma vez no SQL Editor do Supabase).
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL nao definida.');
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // shortcut: nao valida a cadeia do certificado (CA propria do Supabase); carregar o CA do painel se precisar de verificacao completa
+  ssl: { rejectUnauthorized: false },
+  max: 3,
+});
+const all = async (sql, params) => (await pool.query(sql, params)).rows;
+const get = async (sql, params) => (await all(sql, params))[0];
+const run = async (sql, params) => (await pool.query(sql, params)).rowCount;
 
 // ========== Middleware ==========
 app.use(express.json());
@@ -90,7 +48,7 @@ function rateLimit(windowMs, maxRequests) {
 }
 
 // Admin auth middleware
-function adminAuth(req, res, next) {
+async function adminAuth(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Basic ')) {
     return res.status(401).json({ error: 'Autenticacao necessaria.' });
@@ -100,7 +58,7 @@ function adminAuth(req, res, next) {
   const [username, password] = decoded.split(':');
   const passwordHash = crypto.createHash('sha256').update(password || '').digest('hex');
 
-  const user = db.prepare('SELECT * FROM admin_users WHERE username = ? AND password_hash = ?').get(username, passwordHash);
+  const user = await get('SELECT id FROM admin_users WHERE username = $1 AND password_hash = $2', [username, passwordHash]);
   if (!user) {
     return res.status(401).json({ error: 'Credenciais invalidas.' });
   }
@@ -126,7 +84,7 @@ function generateLicenseKey() {
 // ========== API Routes ==========
 
 // POST /api/validate — Validate access code and generate license key
-app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), (req, res) => {
+app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), async (req, res) => {
   const { code, marketplace, name, email } = req.body;
 
   if (!code || !marketplace || !name) {
@@ -136,7 +94,7 @@ app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), (req, res) => {
   const cleanCode = code.trim().toUpperCase();
 
   // Check if code exists and has remaining uses
-  const accessCode = db.prepare('SELECT * FROM access_codes WHERE code = ?').get(cleanCode);
+  const accessCode = await get('SELECT * FROM access_codes WHERE code = $1', [cleanCode]);
 
   if (!accessCode) {
     return res.status(404).json({ error: 'Codigo de acesso invalido.' });
@@ -147,7 +105,7 @@ app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), (req, res) => {
   }
 
   // Check if this code was already activated (return existing key)
-  const existingActivation = db.prepare('SELECT * FROM activations WHERE access_code = ?').get(cleanCode);
+  const existingActivation = await get('SELECT * FROM activations WHERE access_code = $1', [cleanCode]);
   if (existingActivation) {
     return res.json({
       success: true,
@@ -160,27 +118,19 @@ app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), (req, res) => {
   // Generate new key
   const licenseKey = generateLicenseKey();
 
-  // Save activation
-  const insertActivation = db.prepare(`
-    INSERT INTO activations (access_code, license_key, buyer_name, buyer_email, marketplace, ip_address)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `);
-
-  const updateCode = db.prepare('UPDATE access_codes SET used_count = used_count + 1 WHERE code = ?');
-
-  const transaction = db.transaction(() => {
-    insertActivation.run(cleanCode, licenseKey, name.trim(), email?.trim() || null, marketplace, req.ip);
-    updateCode.run(cleanCode);
-  });
-
-  transaction();
-
-  // Create license record linked to activation
+  // Save activation, count the use and create the license record — one statement, so it is atomic
   const chavePartial = '****-' + licenseKey.split('-').pop();
-  db.prepare(`
+  await run(`
+    WITH a AS (
+      INSERT INTO activations (access_code, license_key, buyer_name, buyer_email, marketplace, ip_address)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id
+    ), u AS (
+      UPDATE access_codes SET used_count = used_count + 1 WHERE code = $1
+    )
     INSERT INTO licencas (chave_parcial, chave_completa, cliente_nome, status, activation_id)
-    VALUES (?, ?, ?, 'ativa', last_insert_rowid())
-  `).run(chavePartial, licenseKey, name.trim());
+    SELECT $7, $2, $3, 'ativa', a.id FROM a
+  `, [cleanCode, licenseKey, name.trim(), email?.trim() || null, marketplace, req.ip, chavePartial]);
 
   res.json({
     success: true,
@@ -193,23 +143,22 @@ app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), (req, res) => {
 // ========== License Validation API (consumed by Menuly PDV client) ==========
 
 // GET /api/licenca/validar?chave_parcial=****-ABCD — Client heartbeat
-app.get('/api/licenca/validar', (req, res) => {
+app.get('/api/licenca/validar', async (req, res) => {
   const { chave_parcial } = req.query;
 
   if (!chave_parcial) {
     return res.status(400).json({ error: 'Parametro chave_parcial obrigatorio.' });
   }
 
-  const licenca = db.prepare('SELECT * FROM licencas WHERE chave_parcial = ?').get(chave_parcial.trim());
+  // Look up and update last checkin in one round-trip
+  const licenca = await get(`
+    UPDATE licencas SET ultimo_checkin = now(), ip_ultimo_checkin = $1 WHERE chave_parcial = $2
+    RETURNING status, cliente_nome
+  `, [req.ip, String(chave_parcial).trim()]);
 
   if (!licenca) {
     return res.status(404).json({ error: 'Licenca nao encontrada.', status: 'invalida' });
   }
-
-  // Update last checkin
-  db.prepare(`
-    UPDATE licencas SET ultimo_checkin = datetime('now'), ip_ultimo_checkin = ? WHERE id = ?
-  `).run(req.ip, licenca.id);
 
   res.json({
     status: licenca.status,
@@ -219,65 +168,59 @@ app.get('/api/licenca/validar', (req, res) => {
 });
 
 // POST /api/admin/suspender/:id — Suspend license
-function suspenderHandler(req, res) {
-  const result = db.prepare("UPDATE licencas SET status = 'suspensa' WHERE id = ?").run(req.params.id);
-  if (result.changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
+async function suspenderHandler(req, res) {
+  const changes = await run("UPDATE licencas SET status = 'suspensa' WHERE id = $1", [idParam(req)]);
+  if (changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
   res.json({ success: true, message: 'Licenca suspensa.' });
 }
 app.post('/api/admin/suspender/:id', adminAuth, suspenderHandler);
 app.post('/api/admin/licencas/suspender/:id', adminAuth, suspenderHandler);
 
 // POST /api/admin/reativar/:id — Reactivate license
-function reativarHandler(req, res) {
-  const result = db.prepare("UPDATE licencas SET status = 'ativa' WHERE id = ?").run(req.params.id);
-  if (result.changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
+async function reativarHandler(req, res) {
+  const changes = await run("UPDATE licencas SET status = 'ativa' WHERE id = $1", [idParam(req)]);
+  if (changes === 0) return res.status(404).json({ error: 'Licenca nao encontrada.' });
   res.json({ success: true, message: 'Licenca reativada.' });
 }
 app.post('/api/admin/reativar/:id', adminAuth, reativarHandler);
 app.post('/api/admin/licencas/reativar/:id', adminAuth, reativarHandler);
 
 // GET /api/admin/licencas — List all licenses (admin)
-app.get('/api/admin/licencas', adminAuth, (req, res) => {
-  const licencas = db.prepare(`
+app.get('/api/admin/licencas', adminAuth, async (req, res) => {
+  res.json(await all(`
     SELECT l.*, a.buyer_email, a.marketplace, a.activated_at
     FROM licencas l
     LEFT JOIN activations a ON l.activation_id = a.id
     ORDER BY l.criado_em DESC
-  `).all();
-  res.json(licencas);
+  `));
 });
 
 // ========== Admin Routes ==========
 
 // GET /api/admin/codes — List all access codes
-app.get('/api/admin/codes', adminAuth, (req, res) => {
-  const codes = db.prepare(`
+app.get('/api/admin/codes', adminAuth, async (req, res) => {
+  res.json(await all(`
     SELECT ac.*,
-      (SELECT COUNT(*) FROM activations a WHERE a.access_code = ac.code) as activation_count
+      (SELECT COUNT(*)::int FROM activations a WHERE a.access_code = ac.code) as activation_count
     FROM access_codes ac
     ORDER BY ac.created_at DESC
-  `).all();
-  res.json(codes);
+  `));
 });
 
 // POST /api/admin/codes — Create new access code(s)
-app.post('/api/admin/codes', adminAuth, (req, res) => {
+app.post('/api/admin/codes', adminAuth, async (req, res) => {
   const { code, marketplace, max_uses, notes, quantity } = req.body;
 
   // Batch generation
   if (quantity && quantity > 1) {
     const codes = [];
-    const insert = db.prepare('INSERT INTO access_codes (code, marketplace, max_uses, notes) VALUES (?, ?, ?, ?)');
-
-    const transaction = db.transaction(() => {
-      for (let i = 0; i < Math.min(quantity, 100); i++) {
-        const generated = `MENULY-${new Date().getFullYear()}-${generateShortCode()}`;
-        insert.run(generated, marketplace || null, max_uses || 1, notes || null);
-        codes.push(generated);
-      }
-    });
-
-    transaction();
+    for (let i = 0; i < Math.min(quantity, 100); i++) {
+      codes.push(`MENULY-${new Date().getFullYear()}-${generateShortCode()}`);
+    }
+    await run(
+      'INSERT INTO access_codes (code, marketplace, max_uses, notes) SELECT c, $2, $3, $4 FROM unnest($1::text[]) c',
+      [codes, marketplace || null, max_uses || 1, notes || null]
+    );
     return res.json({ success: true, codes, count: codes.length });
   }
 
@@ -285,11 +228,11 @@ app.post('/api/admin/codes', adminAuth, (req, res) => {
   const finalCode = code?.trim().toUpperCase() || `MENULY-${new Date().getFullYear()}-${generateShortCode()}`;
 
   try {
-    db.prepare('INSERT INTO access_codes (code, marketplace, max_uses, notes) VALUES (?, ?, ?, ?)')
-      .run(finalCode, marketplace || null, max_uses || 1, notes || null);
+    await run('INSERT INTO access_codes (code, marketplace, max_uses, notes) VALUES ($1, $2, $3, $4)',
+      [finalCode, marketplace || null, max_uses || 1, notes || null]);
     res.json({ success: true, code: finalCode });
   } catch (err) {
-    if (err.message.includes('UNIQUE')) {
+    if (err.code === '23505') { // unique_violation
       return res.status(409).json({ error: 'Este codigo ja existe.' });
     }
     throw err;
@@ -297,44 +240,42 @@ app.post('/api/admin/codes', adminAuth, (req, res) => {
 });
 
 // DELETE /api/admin/codes/:code — Remove access code
-app.delete('/api/admin/codes/:code', adminAuth, (req, res) => {
-  const result = db.prepare('DELETE FROM access_codes WHERE code = ?').run(req.params.code);
-  if (result.changes === 0) return res.status(404).json({ error: 'Codigo nao encontrado.' });
+app.delete('/api/admin/codes/:code', adminAuth, async (req, res) => {
+  const changes = await run('DELETE FROM access_codes WHERE code = $1', [req.params.code]);
+  if (changes === 0) return res.status(404).json({ error: 'Codigo nao encontrado.' });
   res.json({ success: true });
 });
 
 // GET /api/admin/activations — List all activations
-app.get('/api/admin/activations', adminAuth, (req, res) => {
-  const activations = db.prepare('SELECT * FROM activations ORDER BY activated_at DESC').all();
-  res.json(activations);
+app.get('/api/admin/activations', adminAuth, async (req, res) => {
+  res.json(await all('SELECT * FROM activations ORDER BY activated_at DESC'));
 });
 
 // POST /api/admin/change-password — Change admin password
-app.post('/api/admin/change-password', adminAuth, (req, res) => {
+app.post('/api/admin/change-password', adminAuth, async (req, res) => {
   const { new_password } = req.body;
   if (!new_password || new_password.length < 6) {
     return res.status(400).json({ error: 'Senha deve ter no minimo 6 caracteres.' });
   }
   const hash = crypto.createHash('sha256').update(new_password).digest('hex');
-  db.prepare('UPDATE admin_users SET password_hash = ? WHERE username = ?').run(hash, 'admin');
+  await run('UPDATE admin_users SET password_hash = $1 WHERE username = $2', [hash, 'admin']);
   res.json({ success: true, message: 'Senha alterada.' });
 });
 
 // GET /api/admin/stats — Dashboard stats
-app.get('/api/admin/stats', adminAuth, (req, res) => {
-  const totalCodes = db.prepare('SELECT COUNT(*) as count FROM access_codes').get().count;
-  const usedCodes = db.prepare('SELECT COUNT(*) as count FROM access_codes WHERE used_count > 0').get().count;
-  const totalActivations = db.prepare('SELECT COUNT(*) as count FROM activations').get().count;
-  const todayActivations = db.prepare("SELECT COUNT(*) as count FROM activations WHERE date(activated_at) = date('now')").get().count;
-
-  const totalLicencas = db.prepare('SELECT COUNT(*) as count FROM licencas').get().count;
-  const licencasAtivas = db.prepare("SELECT COUNT(*) as count FROM licencas WHERE status = 'ativa'").get().count;
-  const licencasSuspensas = db.prepare("SELECT COUNT(*) as count FROM licencas WHERE status = 'suspensa'").get().count;
-
-  res.json({
-    totalCodes, usedCodes, availableCodes: totalCodes - usedCodes, totalActivations, todayActivations,
-    totalLicencas, licencasAtivas, licencasSuspensas
-  });
+app.get('/api/admin/stats', adminAuth, async (req, res) => {
+  // "Hoje" segue o fuso do banco (UTC), como antes no SQLite
+  const s = await get(`
+    SELECT
+      (SELECT COUNT(*)::int FROM access_codes) AS "totalCodes",
+      (SELECT COUNT(*)::int FROM access_codes WHERE used_count > 0) AS "usedCodes",
+      (SELECT COUNT(*)::int FROM activations) AS "totalActivations",
+      (SELECT COUNT(*)::int FROM activations WHERE activated_at::date = current_date) AS "todayActivations",
+      (SELECT COUNT(*)::int FROM licencas) AS "totalLicencas",
+      (SELECT COUNT(*)::int FROM licencas WHERE status = 'ativa') AS "licencasAtivas",
+      (SELECT COUNT(*)::int FROM licencas WHERE status = 'suspensa') AS "licencasSuspensas"
+  `);
+  res.json({ ...s, availableCodes: s.totalCodes - s.usedCodes });
 });
 
 // ========== Helpers ==========
@@ -346,6 +287,11 @@ function generateShortCode() {
     code += chars[bytes.readUInt32BE(0) % chars.length];
   }
   return code;
+}
+
+// Postgres rejeita id nao numerico com erro (o SQLite so nao achava); NaN vira null -> 404
+function idParam(req) {
+  return Number.parseInt(req.params.id, 10) || null;
 }
 
 // ========== Start ==========
