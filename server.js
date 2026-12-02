@@ -140,6 +140,16 @@ app.post('/api/validate', rateLimit(15 * 60 * 1000, 10), async (req, res) => {
   });
 });
 
+// GET /api/health — diagnostico do banco; expoe so o codigo do erro, nunca a mensagem (pode conter host/usuario)
+app.get('/api/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1 FROM licencas LIMIT 1');
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, code: err.code || 'unknown' });
+  }
+});
+
 // ========== License Validation API (consumed by Menuly PDV client) ==========
 
 // GET /api/licenca/validar?chave_parcial=****-ABCD — Client heartbeat
